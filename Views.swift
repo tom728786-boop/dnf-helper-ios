@@ -6,6 +6,7 @@ struct DnfHelperApp: App {
     @StateObject private var store = AccountStore.shared
     @StateObject private var runner = ActivityRunner()
     @StateObject private var settings = SettingsStore.shared
+    @StateObject private var chronicle = ChronicleStore.shared
 
     var body: some Scene {
         WindowGroup {
@@ -13,6 +14,7 @@ struct DnfHelperApp: App {
                 .environmentObject(store)
                 .environmentObject(runner)
                 .environmentObject(settings)
+                .environmentObject(chronicle)
                 .preferredColorScheme(.dark)
         }
     }
@@ -35,6 +37,7 @@ struct ContentView: View {
     var body: some View {
         TabView {
             runTab.tabItem { Label("运行", systemImage: "play.circle.fill") }
+            ChronicleView().tabItem { Label("编年史", systemImage: "book.closed.fill") }
             accountsTab.tabItem { Label("账号", systemImage: "person.2.fill") }
             settingsTab.tabItem { Label("设置", systemImage: "slider.horizontal.3") }
             toolsTab.tabItem { Label("工具", systemImage: "wrench.and.screwdriver.fill") }

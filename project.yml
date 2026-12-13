@@ -27,6 +27,11 @@ targets:
       - path: LoginWebView.swift
       - path: PasteImportSheet.swift
       - path: CredentialParser.swift
+      - path: ChronicleAPI.swift
+      - path: ChronicleClient.swift
+      - path: ChronicleRunner.swift
+      - path: ChronicleStore.swift
+      - path: ChronicleView.swift
     info:
       path: Info.plist
       properties:
