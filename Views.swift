@@ -217,7 +217,7 @@ struct ContentView: View {
                                 .foregroundColor(.secondary)
                             Text("还没有账号")
                                 .font(.headline)
-                            Text("点右上角 + 添加，填 uin 和 skey 就能用；\n道聚城相关功能还需要 openid 和 access_token。")
+                            Text("点右上角 + 添加账号，进去后点「用 QQ 登录」\n一次登录就能自动填好全部四项凭据。")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                                 .multilineTextAlignment(.center)
@@ -545,6 +545,7 @@ struct AccountEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft: Account
     @State private var showSkey = false
+    @State private var showLogin = false
     private let onSave: (Account) -> Void
 
     init(account: Account, onSave: @escaping (Account) -> Void) {
@@ -555,6 +556,36 @@ struct AccountEditor: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    Button {
+                        showLogin = true
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "qrcode.viewfinder")
+                                .font(.title3)
+                                .foregroundColor(.accentColor)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("用 QQ 登录，自动填入全部凭据")
+                                    .fontWeight(.semibold)
+                                    .foregroundColor(.primary)
+                                Text("不用抓包，App 内登录后自动获取 uin / skey / openid / access_token")
+                                    .font(.caption2)
+                                    .foregroundColor(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                        .padding(.vertical, 2)
+                    }
+                } header: {
+                    Text("推荐")
+                } footer: {
+                    Text("凭据只留在本机 Keychain，不会上传到任何地方。")
+                }
+
                 Section {
                     TextField("账号名", text: $draft.name)
                     TextField("uin（形如 o123456789）", text: $draft.uin)
@@ -585,7 +616,7 @@ struct AccountEditor: View {
                 } header: {
                     Text("skey（必填）")
                 } footer: {
-                    Text("浏览器登录 daoju.qq.com 后，F12 → Application → Cookies 里的 skey 值。约 1 天过期。")
+                    Text("用上面的 QQ 登录会自动填好。手动填的话：浏览器登录 daoju.qq.com 后，F12 → Application → Cookies 里的 skey。约 1 天过期。")
                 }
 
                 Section {
@@ -598,7 +629,7 @@ struct AccountEditor: View {
                 } header: {
                     Text("QC 登录态（道聚城功能需要）")
                 } footer: {
-                    Text("从道聚城 App 抓包获取。不填的话，聚豆查询和签到会跳过，但短期活动仍能正常跑。")
+                    Text("用上面的 QQ 登录会自动填好，不需要抓包。不填的话，聚豆查询和签到会跳过，但短期活动仍能正常跑。")
                 }
 
                 Section {
@@ -640,6 +671,15 @@ struct AccountEditor: View {
                         dismiss()
                     }
                     .disabled(draft.uin.isEmpty || draft.skey.isEmpty)
+                }
+            }
+            .sheet(isPresented: $showLogin) {
+                LoginSheet { cap in
+                    // 只覆盖非空项，保留用户已手填的内容
+                    if !cap.uin.isEmpty { draft.uin = cap.uin }
+                    if !cap.skey.isEmpty { draft.skey = cap.skey }
+                    if !cap.openid.isEmpty { draft.openid = cap.openid }
+                    if !cap.accessToken.isEmpty { draft.accessToken = cap.accessToken }
                 }
             }
         }

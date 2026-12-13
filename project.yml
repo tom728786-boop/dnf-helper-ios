@@ -24,6 +24,7 @@ targets:
       - path: Models.swift
       - path: Runner.swift
       - path: Views.swift
+      - path: LoginWebView.swift
     info:
       path: Info.plist
       properties:

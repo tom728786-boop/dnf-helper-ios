@@ -386,22 +386,69 @@ enum SelfTest {
             items.append(Item(name: "RSA 公钥导入（2048bit PKCS#1）", passed: false, detail: "base64 解码失败"))
         }
 
-        // 3. sDjcSign 与 Python 参考实现一致
-        if let sign = try? DjcSign.sDjcSign(
-            openid: "F1A2B3C4D5E6F7A8B9C0D1E2F3A4B5C6",
-            deviceID: String(repeating: "a", count: 64),
-            appVersion: 149,
-            nowMs: 1766000000000
-        ) {
-            let expect = "1e5adbbce20d1c163e8ef9d2dbde34ba88e948953a9bc63218ea92b91f658527"
-            let ok = sign.count == 512 && sign.hasPrefix(expect)
+        // 3. sDjcSign 链路完整性
+        //
+        // 注意：PKCS#1 v1.5 的填充字节是**随机**的，所以每次 RSA 输出都不同，
+        // 不能拿固定密文比对。这里验证的是真正的不变量：
+        //   a) AES 环节是确定性的（同输入同输出）
+        //   b) AES 输出长度正确（115 字节明文 → 128 字节密文）
+        //   c) RSA 输出 256 字节（2048bit）
+        //   d) 签名是 512 位十六进制
+        //   e) 两次签名不同，说明随机填充真的生效了
+        let probeOpenid = "F1A2B3C4D5E6F7A8B9C0D1E2F3A4B5C6"
+        let probeDevice = String(repeating: "a", count: 64)
+        let probeMs: Int64 = 1766000000000
+
+        let aes1 = try? DjcSign.aesECBEncrypt(
+            Data("\(probeOpenid)+\(probeDevice)+\(probeMs)+149".utf8),
+            key: Data(DjcSign.aesKey.utf8)
+        )
+        let aes2 = try? DjcSign.aesECBEncrypt(
+            Data("\(probeOpenid)+\(probeDevice)+\(probeMs)+149".utf8),
+            key: Data(DjcSign.aesKey.utf8)
+        )
+        let aesDeterministic = (aes1 != nil && aes1 == aes2)
+        let aesLengthOK = (aes1?.count == 128)
+        items.append(Item(
+            name: "AES-ECB 确定性 + 长度",
+            passed: aesDeterministic && aesLengthOK,
+            detail: aesDeterministic && aesLengthOK
+                ? "同输入同输出，密文 128 字节"
+                : "确定性=\(aesDeterministic)，长度=\(aes1?.count ?? -1)"
+        ))
+
+        let sign1 = try? DjcSign.sDjcSign(
+            openid: probeOpenid, deviceID: probeDevice, appVersion: 149, nowMs: probeMs
+        )
+        let sign2 = try? DjcSign.sDjcSign(
+            openid: probeOpenid, deviceID: probeDevice, appVersion: 149, nowMs: probeMs
+        )
+
+        if let s1 = sign1, let s2 = sign2 {
+            let lengthOK = (s1.count == 512)
+            let hexOK = s1.allSatisfy { $0.isHexDigit }
+            // 随机填充 → 两次签名必然不同
+            let randomized = (s1 != s2)
+            let ok = lengthOK && hexOK && randomized
+            var detail = "\(s1.count) 字符，十六进制=\(hexOK)，随机填充=\(randomized)"
+            if !ok {
+                detail += "；期望 512 字符且两次不同"
+            }
+            items.append(Item(name: "sDjcSign 输出（长度/编码/随机性）", passed: ok, detail: detail))
+        } else {
+            items.append(Item(name: "sDjcSign 输出（长度/编码/随机性）", passed: false, detail: "签名抛异常"))
+        }
+
+        // 3b. RSA 单步输出长度
+        if let aesOut = aes1, let rsaOut = try? DjcSign.rsaEncrypt(aesOut) {
+            let ok = rsaOut.count == 256
             items.append(Item(
-                name: "sDjcSign 与参考实现一致",
+                name: "RSA-2048 加密输出",
                 passed: ok,
-                detail: ok ? "512 字符，前缀匹配" : "得到 \(String(sign.prefix(48)))…"
+                detail: ok ? "256 字节" : "\(rsaOut.count) 字节，应为 256"
             ))
         } else {
-            items.append(Item(name: "sDjcSign 与参考实现一致", passed: false, detail: "签名抛异常"))
+            items.append(Item(name: "RSA-2048 加密输出", passed: false, detail: "RSA 加密抛异常"))
         }
 
         // 4. g_tk
