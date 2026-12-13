@@ -53,7 +53,9 @@ enum DjcSign {
         var padded = input
         padded.append(contentsOf: [UInt8](repeating: UInt8(pad), count: pad))
 
-        var out = Data(count: padded.count + blockSize)
+        // 提前取出长度，避免在 withUnsafeMutableBytes 闭包里读 out.count（独占访问冲突）
+        let outCapacity = padded.count + blockSize
+        var out = Data(count: outCapacity)
         var moved = 0
 
         let status: Int32 = out.withUnsafeMutableBytes { outBuf -> Int32 in
@@ -69,7 +71,7 @@ enum DjcSign {
                         keyPtr, key.count,
                         nil,
                         inPtr, padded.count,
-                        outPtr, out.count,
+                        outPtr, outCapacity,
                         &moved
                     )
                 }
