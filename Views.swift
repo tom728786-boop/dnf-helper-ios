@@ -1,6 +1,7 @@
 import SwiftUI
 
 @main
+@MainActor
 struct DnfHelperApp: App {
     @StateObject private var store = AccountStore.shared
     @StateObject private var runner = ActivityRunner()
@@ -17,6 +18,7 @@ struct DnfHelperApp: App {
     }
 }
 
+@MainActor
 struct ContentView: View {
     @EnvironmentObject var store: AccountStore
     @EnvironmentObject var runner: ActivityRunner
