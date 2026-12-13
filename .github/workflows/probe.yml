@@ -1,0 +1,34 @@
+name: Probe
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/probe.yml"
+
+jobs:
+  u:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "ubuntu ok"
+
+  m12:
+    runs-on: macos-12
+    steps:
+      - run: echo "macos-12 ok"; sw_vers
+
+  m13:
+    runs-on: macos-13
+    steps:
+      - run: echo "macos-13 ok"; sw_vers
+
+  m15:
+    runs-on: macos-15
+    steps:
+      - run: echo "macos-15 ok"; sw_vers
+
+  ml:
+    runs-on: macos-latest
+    steps:
+      - run: echo "macos-latest ok"; sw_vers
