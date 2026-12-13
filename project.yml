@@ -25,6 +25,8 @@ targets:
       - path: Runner.swift
       - path: Views.swift
       - path: LoginWebView.swift
+      - path: PasteImportSheet.swift
+      - path: CredentialParser.swift
     info:
       path: Info.plist
       properties:

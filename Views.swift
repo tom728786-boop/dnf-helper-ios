@@ -546,6 +546,7 @@ struct AccountEditor: View {
     @State private var draft: Account
     @State private var showSkey = false
     @State private var showLogin = false
+    @State private var showPaste = false
     private let onSave: (Account) -> Void
 
     init(account: Account, onSave: @escaping (Account) -> Void) {
@@ -565,10 +566,34 @@ struct AccountEditor: View {
                                 .font(.title3)
                                 .foregroundColor(.accentColor)
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("用 QQ 登录，自动填入全部凭据")
+                                Text("网页登录")
                                     .fontWeight(.semibold)
                                     .foregroundColor(.primary)
-                                Text("不用抓包，App 内登录后自动获取 uin / skey / openid / access_token")
+                                Text("App 内打开道聚城登录页，登录后自动抓取凭据")
+                                    .font(.caption2)
+                                    .foregroundColor(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                        .padding(.vertical, 2)
+                    }
+
+                    Button {
+                        showPaste = true
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "doc.on.clipboard")
+                                .font(.title3)
+                                .foregroundColor(.accentColor)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("粘贴 cookie")
+                                    .fontWeight(.semibold)
+                                    .foregroundColor(.primary)
+                                Text("最稳。把手机上抓到的 cookie 整段粘进来，自动识别四项")
                                     .font(.caption2)
                                     .foregroundColor(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -581,7 +606,7 @@ struct AccountEditor: View {
                         .padding(.vertical, 2)
                     }
                 } header: {
-                    Text("推荐")
+                    Text("快速填入")
                 } footer: {
                     Text("凭据只留在本机 Keychain，不会上传到任何地方。")
                 }
@@ -676,6 +701,14 @@ struct AccountEditor: View {
             .sheet(isPresented: $showLogin) {
                 LoginSheet { cap in
                     // 只覆盖非空项，保留用户已手填的内容
+                    if !cap.uin.isEmpty { draft.uin = cap.uin }
+                    if !cap.skey.isEmpty { draft.skey = cap.skey }
+                    if !cap.openid.isEmpty { draft.openid = cap.openid }
+                    if !cap.accessToken.isEmpty { draft.accessToken = cap.accessToken }
+                }
+            }
+            .sheet(isPresented: $showPaste) {
+                PasteImportSheet { cap in
                     if !cap.uin.isEmpty { draft.uin = cap.uin }
                     if !cap.skey.isEmpty { draft.skey = cap.skey }
                     if !cap.openid.isEmpty { draft.openid = cap.openid }

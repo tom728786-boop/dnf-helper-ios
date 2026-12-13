@@ -39,8 +39,19 @@ final class LoginWebModel: ObservableObject {
 
     weak var webView: WKWebView?
 
-    /// 起始页：道聚城商城，未登录时会引导登录
-    static let startURL = "https://daoju.qq.com/mall/"
+    /// 起始页。
+    ///
+    /// 用 xui.ptlogin2 的移动端样式（style=42）而不是商城首页：
+    /// 商城首页在移动端 UA 下不一定弹登录框，直接进登录页更确定。
+    /// s_url 指向道聚城商城，登录成功后跳回，openid / access_token 会随跳转落到 cookie。
+    /// appid=21000127 / daid=8 是「普通游戏活动」登录，实测有效。
+    static let loginURL = "https://xui.ptlogin2.qq.com/cgi-bin/xlogin"
+        + "?appid=21000127&daid=8"
+        + "&s_url=" + "https%3A%2F%2Fdaoju.qq.com%2Fmall%2F"
+        + "&style=42&theme=2&target=self"
+
+    /// 登录成功后落地的页面，用来判断是否完成
+    static let successHost = "daoju.qq.com"
 }
 
 struct LoginWebView: UIViewRepresentable {
@@ -60,7 +71,7 @@ struct LoginWebView: UIViewRepresentable {
         webView.customUserAgent = Self.mobileUA
 
         model.webView = webView
-        webView.load(URLRequest(url: URL(string: LoginWebModel.startURL)!))
+        webView.load(URLRequest(url: URL(string: LoginWebModel.loginURL)!))
         return webView
     }
 
@@ -81,7 +92,12 @@ struct LoginWebView: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            model.status = "页面已加载，请在下方用 QQ 登录"
+            let host = webView.url?.host ?? ""
+            if host.contains(LoginWebModel.successHost) {
+                model.status = "已跳回道聚城，正在提取凭据…"
+            } else {
+                model.status = "请用 QQ 登录"
+            }
             harvest(from: webView)
         }
 
@@ -95,21 +111,43 @@ struct LoginWebView: UIViewRepresentable {
         }
 
         /// 每次导航结束都扫一遍 cookie，登录成功后自然就能拿到
+        ///
+        /// 注意：openid / access_token 是道聚城域（daoju.qq.com）下发的，
+        /// 登录页在 ptlogin2.qq.com。所以登录完成后必须等跳回道聚城，
+        /// cookie 才会出现在 store 里。这里每次导航都扫，跳转后自然命中。
         private func harvest(from webView: WKWebView) {
             webView.configuration.websiteDataStore.httpCookieStore.getAllCookies { cookies in
                 var cap = LoginCapture()
+                var domains = Set<String>()
+
                 for c in cookies {
-                    switch c.name {
+                    let name = c.name.lowercased()
+                    // 只认道聚城 / QQ 域的，避免其他站点同名 cookie 干扰
+                    let d = c.domain.lowercased()
+                    let trusted = d.contains("daoju.qq.com") || d.contains("qq.com")
+                    guard trusted else { continue }
+
+                    switch name {
                     case "uin":
-                        // 道聚城的 uin 可能带前缀 o，统一规范化
                         let v = c.value
-                        cap.uin = v.hasPrefix("o") ? v : (v.isEmpty ? v : "o\(v)")
+                        if v.isEmpty { continue }
+                        cap.uin = v.hasPrefix("o") ? v : "o\(v)"
+                        domains.insert(d)
                     case "skey":
-                        if !c.value.isEmpty { cap.skey = c.value }
+                        if !c.value.isEmpty {
+                            cap.skey = c.value
+                            domains.insert(d)
+                        }
                     case "openid":
-                        if !c.value.isEmpty { cap.openid = c.value }
+                        if !c.value.isEmpty {
+                            cap.openid = c.value
+                            domains.insert(d)
+                        }
                     case "access_token":
-                        if !c.value.isEmpty { cap.accessToken = c.value }
+                        if !c.value.isEmpty {
+                            cap.accessToken = c.value
+                            domains.insert(d)
+                        }
                     default:
                         break
                     }
@@ -174,6 +212,42 @@ struct LoginSheet: View {
                         model.webView?.reload()
                     } label: {
                         Image(systemName: "arrow.clockwise")
+                    }
+
+                    Button {
+                        if let wv = model.webView {
+                            model.status = "正在重新扫描 cookie…"
+                            wv.configuration.websiteDataStore.httpCookieStore.getAllCookies { cookies in
+                                var cap = LoginCapture()
+                                for c in cookies {
+                                    let n = c.name.lowercased()
+                                    let d = c.domain.lowercased()
+                                    guard d.contains("qq.com") else { continue }
+                                    switch n {
+                                    case "uin":
+                                        if !c.value.isEmpty {
+                                            cap.uin = c.value.hasPrefix("o") ? c.value : "o\(c.value)"
+                                        }
+                                    case "skey":
+                                        if !c.value.isEmpty { cap.skey = c.value }
+                                    case "openid":
+                                        if !c.value.isEmpty { cap.openid = c.value }
+                                    case "access_token":
+                                        if !c.value.isEmpty { cap.accessToken = c.value }
+                                    default: break
+                                    }
+                                }
+                                DispatchQueue.main.async {
+                                    model.captured = cap
+                                    model.done = cap.isComplete
+                                    model.status = cap.isComplete
+                                        ? "登录成功，已获取全部凭据"
+                                        : (cap.isEmpty ? "仍未捕获到凭据，确认已登录" : "已获取：\(cap.summary)")
+                                }
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "arrow.triangle.2.circlepath")
                     }
 
                     Spacer()
