@@ -1,0 +1,53 @@
+name: DnfHelper
+options:
+  bundleIdPrefix: com.local.dnfhelper
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ENABLE_BITCODE: NO
+
+targets:
+  DnfHelper:
+    type: application
+    platform: iOS
+    sources:
+      - path: "."
+        excludes:
+          - "project.yml"
+          - "README.md"
+          - "build.sh"
+          - "DnfHelper.entitlements"
+          - "Info.plist"
+          - ".github"
+          - "*.md"
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: 蚊子腿
+        CFBundleShortVersionString: "1.0.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        UIApplicationSupportsIndirectInputEvents: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.local.dnfhelper.app
+        CODE_SIGN_ENTITLEMENTS: DnfHelper.entitlements
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGN_IDENTITY: ""
+        DEVELOPMENT_TEAM: ""
+        PROVISIONING_PROFILE_SPECIFIER: ""
+        ONLY_ACTIVE_ARCH: NO
+        ARCHS: arm64
