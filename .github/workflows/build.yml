@@ -1,4 +1,4 @@
-name: Build IPA
+﻿name: Build IPA
 
 on:
   workflow_dispatch:
@@ -7,10 +7,11 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: macos-13
     steps:
       - uses: actions/checkout@v4
 
@@ -43,16 +44,3 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: Create Release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          TAG="build-$(date +%Y%m%d-%H%M%S)"
-          gh release create "$TAG" DnfHelper.ipa \
-            --title "DnfHelper IPA $TAG" \
-            --notes "自动构建产物，TrollStore 直接安装。
-
-          安装：把 IPA 传到 iPhone，用 TrollStore 打开 → Install。
-          首次启动请先到「工具 → 运行自检」确认签名链路正常。" \
-            --repo "${{ github.repository }}"
-          echo "RELEASE_URL=https://github.com/${{ github.repository }}/releases/latest" >> $GITHUB_ENV
