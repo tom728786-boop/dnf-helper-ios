@@ -99,7 +99,8 @@ enum DjcSign {
         }
         guard let key = secKey else { throw SignError.badPublicKey }
 
-        guard let out = SecKeyCreateEncryptedData(key, .PKCS1, input as CFData, &error) else {
+        // .rsaEncryptionPKCS1 即 PKCS#1 v1.5，与 pycryptodome 的 PKCS1_v1_5 一致
+        guard let out = SecKeyCreateEncryptedData(key, .rsaEncryptionPKCS1, input as CFData, &error) else {
             throw SignError.rsaFailed
         }
         return out as Data
