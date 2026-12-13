@@ -6,6 +6,7 @@ struct ChronicleView: View {
     @EnvironmentObject var chronicleStore: ChronicleStore
     @StateObject private var runner = ChronicleRunner()
     @State private var showEditor = false
+    @State private var showSelfTest = false
     @State private var editing = ChronicleAPI.Credentials()
 
     var body: some View {
@@ -23,8 +24,22 @@ struct ChronicleView: View {
             .navigationTitle("编年史")
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button { runner.clear() } label: { Image(systemName: "trash") }
+                    Menu {
+                        Button {
+                            showSelfTest = true
+                        } label: {
+                            Label("签名自检", systemImage: "checkmark.shield")
+                        }
+                        Button { runner.clear() } label: {
+                            Label("清空日志", systemImage: "trash")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
                 }
+            }
+            .sheet(isPresented: $showSelfTest) {
+                ChronicleSelfTestView()
             }
             .sheet(isPresented: $showEditor) {
                 ChronicleCredEditor(cred: editing) { saved in
@@ -211,6 +226,72 @@ struct ChronicleView: View {
         case .ok: return .green
         case .warn: return .yellow
         case .error: return .red
+        }
+    }
+}
+
+// MARK: - 签名自检页
+
+struct ChronicleSelfTestView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var items: [ChronicleSelfTest.Item] = []
+    @State private var ran = false
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if !ran {
+                    Section {
+                        Button {
+                            items = ChronicleSelfTest.run()
+                            ran = true
+                        } label: {
+                            Label("开始自检", systemImage: "play.fill")
+                        }
+                    } footer: {
+                        Text("离线验证编年史签名：编码规则、参数排序、HMAC-SHA1 输出。全绿说明签名链路正确。")
+                    }
+                } else {
+                    Section {
+                        let pass = items.filter { $0.passed }.count
+                        HStack {
+                            Text(pass == items.count ? "全部通过" : "有失败项")
+                                .font(.headline)
+                                .foregroundColor(pass == items.count ? .green : .orange)
+                            Spacer()
+                            Text("\(pass) / \(items.count)").foregroundColor(.secondary)
+                        }
+                    }
+
+                    Section("明细") {
+                        ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                            HStack(alignment: .top, spacing: 8) {
+                                Image(systemName: item.passed ? "checkmark.circle.fill" : "xmark.circle.fill")
+                                    .foregroundColor(item.passed ? .green : .red)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(item.name).font(.subheadline)
+                                    Text(item.detail)
+                                        .font(.caption2)
+                                        .foregroundColor(.secondary)
+                                }
+                            }
+                        }
+                    }
+
+                    Section {
+                        Button("重新运行") {
+                            items = ChronicleSelfTest.run()
+                        }
+                    }
+                }
+            }
+            .navigationTitle("签名自检")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("关闭") { dismiss() }
+                }
+            }
         }
     }
 }

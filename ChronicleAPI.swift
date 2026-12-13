@@ -55,12 +55,15 @@ enum ChronicleAPI {
 
     // MARK: - 签名
 
-    /// 等价 js 的 encodeURIComponent
+    /// 等价 js 的 encodeURIComponent，且与 djc_helper 的 encrypt.py 逐字符对齐
+    ///
+    /// 关键差异：Python 版是 `quote(raw, safe="").replace("~", "%7E")`，
+    /// 也就是 **`~` 也要编码成 %7E**。js 的 encodeURIComponent 本身不编码 ~，
+    /// 但 djc_helper 明确做了替换，服务端按这个校验，所以必须跟。
     static func encodeURIComponent(_ s: String) -> String {
+        // 只保留字母数字和 -_. 三个符号，其余全编码
         var allowed = CharacterSet.alphanumerics
-        allowed.insert(charactersIn: "-_.!~*'()")
-        // quote 会编码 ! * ' ( )，只有 ~ 需要保留 → 对齐 Python 的 safe=""
-        allowed.remove(charactersIn: "!*'()")
+        allowed.insert(charactersIn: "-_.")
         return s.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
     }
 

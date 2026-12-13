@@ -225,3 +225,85 @@ final class ChronicleRunner: ObservableObject {
 
     static func timeString(_ d: Date) -> String { fmt.string(from: d) }
 }
+
+// MARK: - 编年史签名自检
+
+enum ChronicleSelfTest {
+
+    struct Item {
+        let name: String
+        let passed: Bool
+        let detail: String
+    }
+
+    /// 固定测试向量，与 Python 参考实现一致
+    private static let testParams: [(String, String)] = [
+        ("userId", "504051073"),
+        ("uin", "1054073896"),
+        ("gameId", "1006"),
+        ("tghappid", "1000045"),
+        ("cRand", "1766000000000"),
+    ]
+
+    static func run() -> [Item] {
+        var items: [Item] = []
+
+        // 1. encodeURIComponent 对齐
+        let encCases: [(String, String)] = [
+            ("/yoyo/dnf/getUserActivityTopInfo", "%2Fyoyo%2Fdnf%2FgetUserActivityTopInfo"),
+            ("a~b!c*d(e)f", "a%7Eb%21c%2Ad%28e%29f"),
+        ]
+        var encOK = true
+        var encDetail = ""
+        for (input, expect) in encCases {
+            let got = ChronicleAPI.encodeURIComponent(input)
+            if got != expect {
+                encOK = false
+                encDetail = "「\(input)」得到 \(got)，应为 \(expect)"
+                break
+            }
+        }
+        items.append(Item(
+            name: "encodeURIComponent 对齐（~ 也编码）",
+            passed: encOK,
+            detail: encOK ? "2 组用例通过" : encDetail
+        ))
+
+        // 2. 参数排序拼接
+        let data = ChronicleAPI.signatureData(testParams)
+        let expectData = "cRand=1766000000000&gameId=1006&tghappid=1000045&uin=1054073896&userId=504051073"
+        items.append(Item(
+            name: "签名参数升序拼接",
+            passed: data == expectData,
+            detail: data == expectData ? "通过" : "得到 \(data)"
+        ))
+
+        // 3. POST 签名
+        let postSig = ChronicleAPI.sign(
+            method: "POST",
+            path: "/yoyo/dnf/getUserActivityTopInfo",
+            postData: expectData
+        )
+        let expectPost = "YOgyUFHq11Xa7UA+w4Mx4PGSDOY="
+        items.append(Item(
+            name: "HMAC-SHA1 POST 签名",
+            passed: postSig == expectPost,
+            detail: postSig == expectPost ? "通过" : "得到 \(postSig)"
+        ))
+
+        // 4. GET 签名（额外 url 编码）
+        let getSig = ChronicleAPI.sign(
+            method: "GET",
+            path: "/yoyo/dnf/list/basic",
+            postData: expectData
+        )
+        let expectGet = "S2hHK2q8cThTpgqap4UrhsjumIo%3D"
+        items.append(Item(
+            name: "HMAC-SHA1 GET 签名（url 编码）",
+            passed: getSig == expectGet,
+            detail: getSig == expectGet ? "通过" : "得到 \(getSig)"
+        ))
+
+        return items
+    }
+}
