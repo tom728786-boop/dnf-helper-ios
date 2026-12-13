@@ -4,6 +4,7 @@ options:
   deploymentTarget:
     iOS: "16.0"
   createIntermediateGroups: true
+  xcodeVersion: "15.0"
 
 settings:
   base:
@@ -11,21 +12,18 @@ settings:
     IPHONEOS_DEPLOYMENT_TARGET: "16.0"
     TARGETED_DEVICE_FAMILY: "1,2"
     ENABLE_BITCODE: NO
+    SWIFT_STRICT_CONCURRENCY: minimal
 
 targets:
   DnfHelper:
     type: application
     platform: iOS
+    # 只收录源码，避免把仓库根目录里的杂项文件当成资源
     sources:
-      - path: "."
-        excludes:
-          - "project.yml"
-          - "README.md"
-          - "build.sh"
-          - "DnfHelper.entitlements"
-          - "Info.plist"
-          - ".github"
-          - "*.md"
+      - path: Net.swift
+      - path: Models.swift
+      - path: Runner.swift
+      - path: Views.swift
     info:
       path: Info.plist
       properties:
@@ -51,3 +49,13 @@ targets:
         PROVISIONING_PROFILE_SPECIFIER: ""
         ONLY_ACTIVE_ARCH: NO
         ARCHS: arm64
+
+schemes:
+  DnfHelper:
+    build:
+      targets:
+        DnfHelper: all
+    run:
+      config: Release
+    archive:
+      config: Release
